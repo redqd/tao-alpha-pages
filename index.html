@@ -23,6 +23,7 @@
 .list{list-style:none;padding:0;margin:0}.list li{padding:11px 0;border-bottom:1px dashed var(--line)}.list li:last-child{border-bottom:0}.list .t{font-weight:600}.list .m{color:var(--muted);font-size:12px}
 .timeline{list-style:none;padding:0;margin:0}.timeline li{border-left:2px solid var(--red);padding:0 0 16px 18px;position:relative}.timeline li:before{content:"";position:absolute;left:-6px;top:8px;width:10px;height:10px;background:var(--red);border-radius:50%}.timeline .d{font-size:12px;color:var(--muted)}
 .histbtn{background:none;border:0;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer}.timeline li.sel .d{color:var(--red);font-weight:600}
+.v{font-size:12px;margin-top:2px;font-weight:600}.v-up{color:#d9342b}.v-down{color:#0f9d58}.v-pending{color:#697386;font-weight:400}.v-none{color:#697386;font-weight:400}
 .note{font-size:12px;color:var(--muted);margin-top:12px}.foot{margin-top:24px;font-size:12px;color:var(--muted);text-align:center;line-height:1.9}
 svg{width:100%;height:auto;display:block}
 @media(max-width:760px){.grid2{grid-template-columns:1fr}.kv{grid-template-columns:1fr 1fr}}
@@ -76,7 +77,7 @@ function radar(values,labels,color){
   values.forEach((v,i)=>{const [x,y]=pt(i,R*v/100);s+='<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="3.2" fill="'+color+'"/>'});
   return s+'</svg>';
 }
-function candle(bars){
+function candle(bars,refC,pubDay){
   if(!bars.length)return '';
   const W=920,H=310,L=42,R=12,T=14,volH=52,base=H-24,priceH=base-T-volH-10;
   const lo=Math.min.apply(null,bars.map(b=>b.l)),hi=Math.max.apply(null,bars.map(b=>b.h));
@@ -86,13 +87,29 @@ function candle(bars){
   let s='<svg viewBox="0 0 '+W+' '+H+'">';
   s+='<line x1="'+L+'" y1="'+(T+priceH)+'" x2="'+(W-R)+'" y2="'+(T+priceH)+'" stroke="#dfe4ec"/>';
   s+='<text x="4" y="'+(T+8)+'" font-size="11" fill="#697386">'+hi.toFixed(2)+'</text><text x="4" y="'+(T+priceH)+'" font-size="11" fill="#697386">'+lo.toFixed(2)+'</text>';
+  // publish-day marker (single "发布" label even with extra bars)
+  const pubIdx=bars.findIndex(b=>b.d===pubDay);
+  if(pubIdx>=0){
+    const px=L+pubIdx*step+step/2;
+    s+='<line x1="'+px.toFixed(1)+'" y1="'+T+'" x2="'+px.toFixed(1)+'" y2="'+base+'" stroke="#1d2433" stroke-width="1" stroke-dasharray="2 3" opacity=".35"/>';
+    const lx=Math.min(Math.max(px,L+38),W-R-38);
+    s+='<rect x="'+(lx-33).toFixed(1)+'" y="'+(T-1)+'" width="66" height="16" rx="3" fill="#1d2433"/>';
+    s+='<text x="'+lx.toFixed(1)+'" y="'+(T+11)+'" text-anchor="middle" font-size="11" fill="#fff">发布</text>';
+  }
+  // buy reference line at publish-day close
+  if(refC&&refC>=lo&&refC<=hi){
+    s+='<line x1="'+L+'" y1="'+y(refC).toFixed(1)+'" x2="'+(W-R)+'" y2="'+y(refC).toFixed(1)+'" stroke="#b8860b" stroke-width="1.4" stroke-dasharray="6 4" opacity=".8"/>';
+    s+='<text x="'+(W-R)+'" y="'+(y(refC)-4).toFixed(1)+'" text-anchor="end" font-size="11" fill="#b8860b">参考 '+Number(refC).toFixed(2)+'</text>';
+  }
   bars.forEach((b,i)=>{
     const x=L+i*step+step/2, up=b.c>=b.o, col=up?'#d9342b':'#0f9d58';
-    s+='<line x1="'+x.toFixed(1)+'" y1="'+y(b.h).toFixed(1)+'" x2="'+x.toFixed(1)+'" y2="'+y(b.l).toFixed(1)+'" stroke="'+col+'" stroke-width="1"/>';
+    const after=pubIdx>=0&&i>pubIdx;   // future verification bars, dimmed
+    const op=after?'.45':'1';
+    s+='<line x1="'+x.toFixed(1)+'" y1="'+y(b.h).toFixed(1)+'" x2="'+x.toFixed(1)+'" y2="'+y(b.l).toFixed(1)+'" stroke="'+col+'" stroke-width="1" opacity="'+op+'"/>';
     const a=y(Math.max(b.o,b.c)),z=y(Math.min(b.o,b.c));
-    s+='<rect x="'+(x-bw/2).toFixed(1)+'" y="'+a.toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+Math.max(1,z-a).toFixed(1)+'" fill="'+col+'"/>';
+    s+='<rect x="'+(x-bw/2).toFixed(1)+'" y="'+a.toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+Math.max(1,z-a).toFixed(1)+'" fill="'+col+'" opacity="'+op+'"/>';
     const vh=b.v/vmax*volH;
-    s+='<rect x="'+(x-bw/2).toFixed(1)+'" y="'+(base-vh).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+vh.toFixed(1)+'" fill="'+col+'" opacity=".25"/>';
+    s+='<rect x="'+(x-bw/2).toFixed(1)+'" y="'+(base-vh).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+vh.toFixed(1)+'" fill="'+col+'" opacity="'+(after?'.12':'.25')+'"/>';
   });
   [5,10].forEach(w=>{
     let p=[];
@@ -132,7 +149,7 @@ function render(i){
     $('#kvComp').textContent=x.comp==null?'—':x.comp;
     $('#kvFunm').textContent=x.funm==null?'—':x.funm;
     $('#kvRisk').textContent=x.risk==null?'—':x.risk;
-    $('#candle').innerHTML=candle(x.candles||[]);
+    $('#candle').innerHTML=candle(x.candles||[],x.refC,x.date.slice(5));
     $('#tabs').innerHTML=[['news','新闻'],['reports','研报'],['notice','公告']].map(([k,n])=>'<button class="tab" data-k="'+k+'">'+n+'</button>').join('');
     document.querySelectorAll('#tabs .tab').forEach(b=>b.onclick=()=>news(b.dataset.k));
     news('news');
@@ -141,7 +158,16 @@ function render(i){
   }
   $('#dayTabs').innerHTML=days.map((d,j)=>'<button class="tab'+(j===cur?' on':'')+'" data-i="'+j+'">'+esc(d.date)+'</button>').join('');
   document.querySelectorAll('#dayTabs .tab').forEach(b=>b.onclick=()=>render(Number(b.dataset.i)));
-  $('#history').innerHTML=days.map((h,j)=>'<li'+(j===cur?' class="sel"':'')+'><button class="histbtn" data-i="'+j+'"><div class="d">'+esc(h.date)+'</div>'+(h.hasPick===false?'<b>当日无推荐</b>':'<b>'+esc(h.name)+'</b> <span class="code">'+esc(h.code)+'</span>')+'</button></li>').join('');
+  $('#history').innerHTML=days.map((h,j)=>{
+    let verdict='';
+    if(h.hasPick!==false){
+      const n=h.next;
+      if(!n)verdict='<div class="v v-pending">次日待验证</div>';
+      else if(n.chg==null)verdict='<div class="v v-none">次日无数据</div>';
+      else verdict='<div class="v '+(n.chg>=0?'v-up':'v-down')+'">次日 '+(n.chg>=0?'+':'')+n.chg.toFixed(2)+'%</div>';
+    }
+    return '<li'+(j===cur?' class="sel"':'')+'><button class="histbtn" data-i="'+j+'"><div class="d">'+esc(h.date)+'</div>'+(h.hasPick===false?'<b>当日无推荐</b>':'<b>'+esc(h.name)+'</b> <span class="code">'+esc(h.code)+'</span>'+verdict)+'</button></li>';
+  }).join('');
   document.querySelectorAll('#history .histbtn').forEach(b=>b.onclick=()=>render(Number(b.dataset.i)));
 }
 async function load(){
