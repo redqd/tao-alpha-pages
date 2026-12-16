@@ -87,7 +87,7 @@ function candle(bars,refC,pubDay){
   let s='<svg viewBox="0 0 '+W+' '+H+'">';
   s+='<line x1="'+L+'" y1="'+(T+priceH)+'" x2="'+(W-R)+'" y2="'+(T+priceH)+'" stroke="#dfe4ec"/>';
   s+='<text x="4" y="'+(T+8)+'" font-size="11" fill="#697386">'+hi.toFixed(2)+'</text><text x="4" y="'+(T+priceH)+'" font-size="11" fill="#697386">'+lo.toFixed(2)+'</text>';
-  // publish-day marker (single "发布" label even with extra bars)
+  // publish-day marker
   const pubIdx=bars.findIndex(b=>b.d===pubDay);
   if(pubIdx>=0){
     const px=L+pubIdx*step+step/2;
@@ -103,7 +103,7 @@ function candle(bars,refC,pubDay){
   }
   bars.forEach((b,i)=>{
     const x=L+i*step+step/2, up=b.c>=b.o, col=up?'#d9342b':'#0f9d58';
-    const after=pubIdx>=0&&i>pubIdx;   // future verification bars, dimmed
+    const after=pubIdx>=0&&i>pubIdx;
     const op=after?'.45':'1';
     s+='<line x1="'+x.toFixed(1)+'" y1="'+y(b.h).toFixed(1)+'" x2="'+x.toFixed(1)+'" y2="'+y(b.l).toFixed(1)+'" stroke="'+col+'" stroke-width="1" opacity="'+op+'"/>';
     const a=y(Math.max(b.o,b.c)),z=y(Math.min(b.o,b.c));
